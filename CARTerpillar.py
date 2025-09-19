@@ -1,5 +1,5 @@
 """
-Classic cart-pole system implemented by Rich Sutton et al.
+Classic cart-pole system implemented by Rich Sutton et al. generalized to C carts connected with springs and dampers.
 Copied from http://incompleteideas.net/sutton/book/code/pole.c
 permalink: https://perma.cc/C9ZM-652R
 """
