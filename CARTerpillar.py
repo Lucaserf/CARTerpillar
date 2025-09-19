@@ -92,7 +92,7 @@ class CARTerpillarEnv(gym.Env[np.ndarray, Union[int, np.ndarray]]):
     | `gravity`               | **float**  | 9.8                     | Gravitational constant used upon poles                                                        |      
     | `spring_constant`       | **float**  | 1.0                     | Spring constant impacting all pairs of carts                                                  |      
     | `damper_constant`       | **float**  | 0.1                     | Damper constant impacting all pairs of carts                                                  |      
-     
+    """
 
 
     def __init__(
