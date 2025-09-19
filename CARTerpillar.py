@@ -15,38 +15,48 @@ from gymnasium.envs.classic_control import utils
 from gymnasium.error import DependencyNotInstalled
 
 
-class CartPoleEnv(gym.Env[np.ndarray, Union[int, np.ndarray]]):
+class CARTerpillarEnv(gym.Env[np.ndarray, Union[int, np.ndarray]]):
     """
     ## Description
 
-    This environment corresponds to the version of the cart-pole problem described by Barto, Sutton, and Anderson in
+    This environment corresponds to a generalization to C carts of the version of the cart-pole problem described by Barto, Sutton, and Anderson in
     ["Neuronlike Adaptive Elements That Can Solve Difficult Learning Control Problem"](https://ieeexplore.ieee.org/document/6313077).
     A pole is attached by an un-actuated joint to a cart, which moves along a frictionless track.
-    The pendulum is placed upright on the cart and the goal is to balance the pole by applying forces
-     in the left and right direction on the cart.
+    The pendulum is placed upright on the cart and the goal is to balance the pole by applying forces in the left and right direction on the cart.
+    The C carts are connected within each other by means of springs and dampers, so that each movement applied to a cart has an impact on all
+    other carts. In this way, the parameter C scales with the difficulty of the environment in terms of state and action space, and of dynamics.
 
     ## Action Space
 
-    The action is a `ndarray` with shape `(1,)` which can take values `{0, 1}` indicating the direction
-     of the fixed force the cart is pushed with.
+    The action is a `ndarray` with shape `(1,)` which can take values `{0, 1, ..., 2C-1}` indicating the direction
+     of the fixed force one of the cart is pushed with.
 
-    - 0: Push cart to the left
-    - 1: Push cart to the right
+    - 0: Push first cart to the left
+    - 1: Push first cart to the right
+    - 2: Push second cart to the left
+    - 3: Push second cart to the right
+    ...
+    - 2C-2: Push C-th cart to the left
+    - 2C-1: Push C-th cart to the right
 
     **Note**: The velocity that is reduced or increased by the applied force is not fixed and it depends on the angle
      the pole is pointing. The center of gravity of the pole varies the amount of energy needed to move the cart underneath it
 
     ## Observation Space
 
-    The observation is a `ndarray` with shape `(4,)` with the values corresponding to the following positions and velocities:
+    The observation is a `ndarray` with shape `(4C,)` with the values corresponding to the following positions and velocities:
 
-    | Num | Observation           | Min                 | Max               |
-    |-----|-----------------------|---------------------|-------------------|
-    | 0   | Cart Position         | -4.8                | 4.8               |
-    | 1   | Cart Velocity         | -Inf                | Inf               |
-    | 2   | Pole Angle            | ~ -0.418 rad (-24°) | ~ 0.418 rad (24°) |
-    | 3   | Pole Angular Velocity | -Inf                | Inf               |
-
+    | Num    | Observation               | Min                 | Max               |
+    |--------|---------------------------|---------------------|-------------------|
+    | 0      | 1st Cart Position         | -4.8                | 4.8               |
+    | 1      | 1st Cart Velocity         | -Inf                | Inf               |
+    | 2      | 1st Pole Angle            | ~ -0.418 rad (-24°) | ~ 0.418 rad (24°) |
+    | 3      | 1st Pole Angular Velocity | -Inf                | Inf               |
+    ...
+    | 4C-4   | Cth Cart Position         | -4.8                | 4.8               |
+    | 4C-3   | Cth Cart Velocity         | -Inf                | Inf               |
+    | 4C-2   | Cth Pole Angle            | ~ -0.418 rad (-24°) | ~ 0.418 rad (24°) |
+    | 4C-1   | Cth Pole Angular Velocity | -Inf                | Inf               |
     **Note:** While the ranges above denote the possible values for observation space of each element,
         it is not reflective of the allowed values of the state space in an unterminated episode. Particularly:
     -  The cart x-position (index 0) can be take values between `(-4.8, 4.8)`, but the episode terminates
@@ -55,7 +65,7 @@ class CartPoleEnv(gym.Env[np.ndarray, Union[int, np.ndarray]]):
        if the pole angle is not in the range `(-.2095, .2095)` (or **±12°**)
 
     ## Rewards
-    Since the goal is to keep the pole upright for as long as possible, by default, a reward of `+1` is given for every step taken, including the termination step. The default reward threshold is 500 for v1 and 200 for v0 due to the time limit on the environment.
+    Since the goal is to keep the poles upright for as long as possible, by default, a reward of `+1` is given for every step taken, including the termination step. The default reward threshold is 500 for v1 and 200 for v0 due to the time limit on the environment.
 
     If `sutton_barto_reward=True`, then a reward of `0` is awarded for every non-terminating step and `-1` for the terminating step. As a result, the reward threshold is 0 for v0 and v1.
 
@@ -65,8 +75,8 @@ class CartPoleEnv(gym.Env[np.ndarray, Union[int, np.ndarray]]):
     ## Episode End
     The episode ends if any one of the following occurs:
 
-    1. Termination: Pole Angle is greater than ±12°
-    2. Termination: Cart Position is greater than ±2.4 (center of the cart reaches the edge of the display)
+    1. Termination: One of the Pole Angles is greater than ±12°
+    2. Termination: One of the Cart Position is greater than ±2.4 (center of the cart reaches the edge of the display)
     3. Truncation: Episode length is greater than 500 (200 for v0)
 
     ## Arguments
@@ -74,45 +84,16 @@ class CartPoleEnv(gym.Env[np.ndarray, Union[int, np.ndarray]]):
     Cartpole only has `render_mode` as a keyword for `gymnasium.make`.
     On reset, the `options` parameter allows the user to change the bounds used to determine the new random state.
 
-    ```python
-    >>> import gymnasium as gym
-    >>> env = gym.make("CartPole-v1", render_mode="rgb_array")
-    >>> env
-    <TimeLimit<OrderEnforcing<PassiveEnvChecker<CartPoleEnv<CartPole-v1>>>>>
-    >>> env.reset(seed=123, options={"low": -0.1, "high": 0.1})  # default low=-0.05, high=0.05
-    (array([ 0.03647037, -0.0892358 , -0.05592803, -0.06312564], dtype=float32), {})
-
-    ```
 
     | Parameter               | Type       | Default                 | Description                                                                                   |
     |-------------------------|------------|-------------------------|-----------------------------------------------------------------------------------------------|
     | `sutton_barto_reward`   | **bool**   | `False`                 | If `True` the reward function matches the original sutton barto implementation                |
+    | `n_poles`               | **int**    | 1                       | Number of carts composing the CARTerpillar                                                    | 
+    | `gravity`               | **float**  | 9.8                     | Gravitational constant used upon poles                                                        |      
+    | `spring_constant`       | **float**  | 1.0                     | Spring constant impacting all pairs of carts                                                  |      
+    | `damper_constant`       | **float**  | 0.1                     | Damper constant impacting all pairs of carts                                                  |      
+     
 
-    ## Vectorized environment
-
-    To increase steps per seconds, users can use a custom vector environment or with an environment vectorizor.
-
-    ```python
-    >>> import gymnasium as gym
-    >>> envs = gym.make_vec("CartPole-v1", num_envs=3, vectorization_mode="vector_entry_point")
-    >>> envs
-    CartPoleVectorEnv(CartPole-v1, num_envs=3)
-    >>> envs = gym.make_vec("CartPole-v1", num_envs=3, vectorization_mode="sync")
-    >>> envs
-    SyncVectorEnv(CartPole-v1, num_envs=3)
-
-    ```
-
-    ## Version History
-    * v1: `max_time_steps` raised to 500.
-        - In Gymnasium `1.0.0a2` the `sutton_barto_reward` argument was added (related [GitHub issue](https://github.com/Farama-Foundation/Gymnasium/issues/790))
-    * v0: Initial versions release.
-    """
-
-    metadata = {
-        "render_modes": ["human", "rgb_array"],
-        "render_fps": 50,
-    }
 
     def __init__(
         self, sutton_barto_reward: bool = False, render_mode: str | None = None, n_poles: int = 1, gravity: float = 9.8,
@@ -294,113 +275,8 @@ class CartPoleEnv(gym.Env[np.ndarray, Union[int, np.ndarray]]):
         return np.array(self.state, dtype=np.float32), {}
 
     def render(self):
-        if self.render_mode is None:
-            assert self.spec is not None
-            gym.logger.warn(
-                "You are calling render method without specifying any render mode. "
-                "You can specify the render_mode at initialization, "
-                f'e.g. gym.make("{self.spec.id}", render_mode="rgb_array")'
-            )
-            return
+        raise Exception("Render method not implemented yet!")
 
-        try:
-            import pygame
-            from pygame import gfxdraw
-        except ImportError as e:
-            raise DependencyNotInstalled(
-                'pygame is not installed, run `pip install "gymnasium[classic-control]"`'
-            ) from e
-
-        if self.screen is None:
-            pygame.init()
-            if self.render_mode == "human":
-                pygame.display.init()
-                self.screen = pygame.display.set_mode(
-                    (self.screen_width, self.screen_height)
-                )
-            else:  # mode == "rgb_array"
-                self.screen = pygame.Surface((self.screen_width, self.screen_height))
-        if self.clock is None:
-            self.clock = pygame.time.Clock()
-
-        world_width = self.x_threshold * 2
-        scale = self.screen_width / world_width
-        polewidth = 10.0
-        polelen = scale * (2 * self.length)
-        cartwidth = 50.0
-        cartheight = 30.0
-
-        if self.state is None:
-            return None
-
-        self.surf = pygame.Surface((self.screen_width, self.screen_height))
-        self.surf.fill((255, 255, 255))
-
-        # Render each cartpole
-        for i in range(self.n_poles):
-            start_idx = i * 4
-            x = self.state[start_idx:start_idx + 4]
-            
-            # Offset cartpoles vertically to avoid overlap
-            vertical_offset = i * (cartheight + 20)
-
-            l, r, t, b = -cartwidth / 2, cartwidth / 2, cartheight / 2, -cartheight / 2
-            axleoffset = cartheight / 4.0
-            cartx = x[0] * scale + self.screen_width / 2.0  # MIDDLE OF CART
-            carty = 100 + vertical_offset  # TOP OF CART
-            cart_coords = [(l, b), (l, t), (r, t), (r, b)]
-            cart_coords = [(c[0] + cartx, c[1] + carty) for c in cart_coords]
-            
-            # Use different colors for different cartpoles
-            color_intensity = min(255, 50 + i * 50)
-            cart_color = (color_intensity, 0, 0) if i == 0 else (0, color_intensity, 0) if i == 1 else (0, 0, color_intensity)
-            
-            gfxdraw.aapolygon(self.surf, cart_coords, cart_color)
-            gfxdraw.filled_polygon(self.surf, cart_coords, cart_color)
-
-            l, r, t, b = (
-                -polewidth / 2,
-                polewidth / 2,
-                polelen - polewidth / 2,
-                -polewidth / 2,
-            )
-
-            pole_coords = []
-            for coord in [(l, b), (l, t), (r, t), (r, b)]:
-                coord = pygame.math.Vector2(coord).rotate_rad(-x[2])
-                coord = (coord[0] + cartx, coord[1] + carty + axleoffset)
-                pole_coords.append(coord)
-            gfxdraw.aapolygon(self.surf, pole_coords, (202, 152, 101))
-            gfxdraw.filled_polygon(self.surf, pole_coords, (202, 152, 101))
-
-            gfxdraw.aacircle(
-                self.surf,
-                int(cartx),
-                int(carty + axleoffset),
-                int(polewidth / 2),
-                (129, 132, 203),
-            )
-            gfxdraw.filled_circle(
-                self.surf,
-                int(cartx),
-                int(carty + axleoffset),
-                int(polewidth / 2),
-                (129, 132, 203),
-            )
-
-            gfxdraw.hline(self.surf, 0, self.screen_width, carty, (0, 0, 0))
-
-        self.surf = pygame.transform.flip(self.surf, False, True)
-        self.screen.blit(self.surf, (0, 0))
-        if self.render_mode == "human":
-            pygame.event.pump()
-            self.clock.tick(self.metadata["render_fps"])
-            pygame.display.flip()
-
-        elif self.render_mode == "rgb_array":
-            return np.transpose(
-                np.array(pygame.surfarray.pixels3d(self.screen)), axes=(1, 0, 2)
-            )
 
     def close(self):
         if self.screen is not None:
